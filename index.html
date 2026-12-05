@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radar · 搜索</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>html,body{margin:0;padding:0;background:#ECECE8}</style>
+</head>
+<body>
+<div id="rdr">
+<style>
+#rdr{
+ --paper:#ECECE8; --ink:#0A0A0A; --gra:#8A8A85; --accent:#E6FF3D; --card:#F5F4EF;
+ --bd:rgba(10,10,10,.42); --bdl:rgba(10,10,10,.16);
+ --ca:#F5F4EF; --cb:#0A0A0A; --cc:rgba(10,10,10,.03);
+ --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;
+ --disp:"Space Grotesk","Helvetica Neue",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+ background:var(--paper); color:var(--ink);
+ font-family:var(--disp);
+ font-weight:400; font-size:15px; line-height:1.45; padding:30px 32px 26px;
+ -webkit-font-smoothing:antialiased;
+}
+#rdr *{box-sizing:border-box}
+#rdr button,#rdr input{font-family:inherit;color:inherit}
+
+/* ── tokens ───────────────────────────────── */
+#rdr .rule{height:1px;background:var(--bdl);border:0;margin:0}
+#rdr .kicker{font-family:var(--mono);
+ font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--gra);font-weight:500}
+#rdr .tag{display:inline-block;border:1px solid var(--bd);border-radius:0;
+ padding:.26em .72em;font-size:11px;letter-spacing:.08em;color:var(--gra);white-space:nowrap;
+ font-family:var(--mono)}
+#rdr .tag.on{border-color:var(--ink);color:var(--ink);font-weight:500}
+#rdr .tag.gh{border-style:dashed;opacity:.72}
+#rdr .insight-card{border-radius:0;padding:17px 19px;background:var(--card);border:1px solid var(--ink)}
+#rdr .slide-chrome{border-bottom:1px solid var(--ink);padding-bottom:17px;margin-bottom:26px}
+#rdr .pagenum{position:absolute;left:0;bottom:0;background:var(--paper);color:var(--ink);
+ font-family:var(--mono);font-size:11px;letter-spacing:.1em;padding:4px 8px 0 0}
+#rdr .corner-mark{position:absolute;right:0;top:0;display:grid;
+ grid-template-columns:repeat(2,6px);gap:2px}
+#rdr .corner-mark i{display:block;width:6px;height:6px;background:var(--ink)}
+
+/* ── header ───────────────────────────────── */
+#rdr .top{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap}
+#rdr .wm{font-family:var(--disp);font-weight:700;text-transform:uppercase;
+ font-size:40px;line-height:.9;letter-spacing:-.02em}
+#rdr .meta{text-align:right;line-height:1.85}
+
+/* ── search ───────────────────────────────── */
+#rdr .sr{display:flex;align-items:center;gap:13px;flex-wrap:wrap;margin:24px 0 4px;
+ background:var(--card);border:1px solid var(--ink);padding:13px 15px}
+#rdr .inp{flex:1;min-width:140px;border:0;border-bottom:2px solid var(--ink);background:transparent;
+ font-family:var(--disp);font-size:27px;font-weight:700;padding:3px 2px 7px;outline:0;letter-spacing:-.02em}
+#rdr .inp:focus{border-bottom-color:var(--ink);box-shadow:0 2px 0 var(--accent)}
+#rdr .btn{border:1px solid var(--ink);background:var(--accent);border-radius:0;
+ padding:9px 20px;min-height:44px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+ font-family:var(--mono);font-weight:500;cursor:pointer}
+#rdr .btn:hover{background:var(--ink);color:var(--accent)}
+#rdr .btn:disabled{opacity:.55;cursor:wait}
+#rdr .search-status{margin:9px 0 0;font-size:13px}
+#rdr .search-status:empty{margin:0}
+#rdr .ph{display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin:9px 0 4px;padding:0 2px}
+#rdr .ph[hidden]{display:none}
+#rdr .phs{display:flex;gap:6px;flex-wrap:wrap}
+#rdr .phb{border:1px solid var(--bd);border-radius:0;background:transparent;cursor:pointer;
+ padding:6px 11px;min-height:32px;font-size:11.5px;font-family:var(--mono);color:var(--gra);
+ letter-spacing:.02em;transition:background .14s,border-color .14s}
+#rdr .phb:hover{border-color:var(--ink);color:var(--ink)}
+#rdr .phb[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+
+/* ── section heads ────────────────────────── */
+#rdr .sec{display:flex;align-items:baseline;flex-wrap:wrap;gap:11px;margin:34px 0 13px}
+#rdr .sh{font-family:var(--disp);font-weight:700;text-transform:uppercase;
+ font-size:19px;letter-spacing:-.015em;margin:0}
+#rdr .shd{font-size:13px;color:var(--gra)}
+
+/* ── compare ──────────────────────────────── */
+#rdr .cmp{display:grid;grid-template-columns:1fr 1fr;gap:17px}
+#rdr .cmp .insight-card{position:relative;display:flex;flex-direction:column}
+#rdr .cmp .insight-card .stat{margin-top:auto}
+#rdr .cmp .insight-card.a{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#rdr .cmp .insight-card.a .kicker,#rdr .cmp .insight-card.a .grp{color:rgba(236,236,232,.62)}
+#rdr .cmp .insight-card.a .tag{border-color:rgba(236,236,232,.42);color:rgba(236,236,232,.88)}
+#rdr .cmp .insight-card.b{background:var(--card)}
+#rdr .ch{margin-bottom:13px}
+#rdr .grp{font-size:12px;color:var(--gra);margin:11px 0 6px;letter-spacing:.02em}
+#rdr .skl{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#rdr .skl.s2{grid-template-columns:repeat(2,1fr)}
+#rdr .skl.s4{grid-template-columns:repeat(4,1fr)}
+#rdr .skl .tag{text-align:center;white-space:normal;word-break:keep-all;
+ display:flex;align-items:center;justify-content:center;min-height:28px;line-height:1.35}
+#rdr .stat{margin-top:17px;padding-top:13px;border-top:1px solid var(--bdl)}
+#rdr .cmp .insight-card.a .stat{border-top-color:rgba(236,236,232,.22)}
+#rdr .stat-num{font-family:var(--disp);font-weight:700;font-size:96px;line-height:1;
+ letter-spacing:-.03em;display:block;font-variant-numeric:tabular-nums}
+#rdr .stat-cap{font-family:var(--mono);font-size:11px;letter-spacing:.1em;
+ text-transform:uppercase;color:var(--gra);margin-top:10px}
+#rdr .cmp .insight-card.a .stat-cap{color:rgba(236,236,232,.62)}
+#rdr .cmp .insight-card.b .stat-num{color:var(--ink)}
+#rdr .cmp .insight-card.b .stat-num em{font-style:normal;background:var(--accent);
+ display:inline-block;line-height:1;padding:.14em .16em}
+
+#rdr .dl{display:flex;flex-direction:column;gap:9px}
+#rdr .drw{display:grid;grid-template-columns:7.5em 1fr auto;align-items:baseline;gap:11px;font-size:13.5px}
+#rdr .dnm{font-weight:500}
+#rdr .bw{height:2px;background:var(--bdl);position:relative;top:-3px}
+#rdr .bf{position:absolute;left:0;top:0;height:100%;background:var(--ink)}
+#rdr .dct{font-family:var(--mono);font-size:11px;
+ color:var(--gra);font-variant-numeric:tabular-nums}
+
+/* ── direction chips ──────────────────────── */
+#rdr .chips{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+#rdr .chip{text-align:left;border:1px solid var(--ink);border-radius:0;background:var(--card);
+ padding:11px 15px;cursor:pointer;min-width:0;min-height:44px;
+ display:flex;flex-direction:column;align-items:flex-start;
+ transition:background .14s,border-color .14s}
+#rdr .chip:hover{background:var(--paper)}
+#rdr .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--ink);color:var(--ink);
+ box-shadow:inset 0 0 0 2px var(--ink)}
+#rdr .cn{display:block;font-size:14.5px;font-weight:700;letter-spacing:-.015em}
+#rdr .cq{display:block;font-family:var(--mono);
+ font-size:10.5px;letter-spacing:.02em;color:var(--gra);margin-top:4px;
+ word-break:keep-all;overflow-wrap:break-word;line-height:1.55;min-height:33px}
+#rdr .chip[aria-pressed="true"] .cq{color:rgba(10,10,10,.72)}
+
+/* ── filters ──────────────────────────────── */
+#rdr .flt{display:flex;gap:22px;flex-wrap:wrap;align-items:center;font-size:13px;
+ color:var(--gra);padding:11px 0;border-top:1px solid var(--bdl);border-bottom:1px solid var(--bdl);margin-bottom:15px}
+#rdr .flt label{display:flex;gap:8px;align-items:center;cursor:pointer;min-height:36px}
+#rdr .flt input{accent-color:var(--ink);width:16px;height:16px;flex:none;cursor:pointer}
+#rdr .fct{margin-left:auto;font-family:var(--mono);
+ font-size:11px;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+
+/* ── columns ──────────────────────────────── */
+#rdr .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:19px;align-items:start}
+#rdr .colh{padding-bottom:9px;border-bottom:2px solid var(--ink);margin-bottom:12px}
+#rdr .ct{font-family:var(--disp);font-weight:700;text-transform:uppercase;
+ font-size:16px;letter-spacing:-.015em}
+#rdr .cm{font-family:var(--mono);font-size:10.5px;
+ letter-spacing:.07em;color:var(--gra);margin-top:4px;font-variant-numeric:tabular-nums}
+#rdr .lst{display:flex;flex-direction:column;gap:9px;max-height:470px;overflow-y:auto;padding-right:3px}
+#rdr .lst::-webkit-scrollbar{width:4px}
+#rdr .lst::-webkit-scrollbar-thumb{background:var(--bd)}
+
+#rdr .cd{border:1px solid var(--ink);background:var(--card);padding:11px 13px}
+#rdr .cd:last-child{border-bottom:1px solid var(--ink)}
+#rdr .cd.wk{border-style:dashed;border-color:var(--bd);background:transparent;opacity:1}
+#rdr .cd.wk .ti,#rdr .cd.wk .qt{color:var(--gra)}
+#rdr .cd[data-on="1"]{border-color:var(--ink);border-style:solid;
+ box-shadow:inset 3px 0 0 var(--accent)}
+#rdr .cb{display:block;width:100%;text-align:left;border:0;background:transparent;
+ padding:3px 0;min-height:44px;cursor:pointer}
+#rdr .cd[data-on="1"] .ti{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+#rdr .ti{font-size:14px;font-weight:500;line-height:1.45;letter-spacing:-.005em;margin-bottom:6px}
+#rdr .mt{display:flex;gap:11px;flex-wrap:wrap;font-family:var(--mono);
+ font-size:10.5px;letter-spacing:.04em;color:var(--gra);margin-bottom:8px;font-variant-numeric:tabular-nums}
+#rdr .qt{font-size:13px;line-height:1.6;
+ padding-left:11px;border-left:2px solid var(--ink);margin:8px 0;color:var(--ink)}
+#rdr .tg{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+#rdr .go{display:inline-block;margin-top:9px;padding:9px 0;min-height:44px;
+ font-family:var(--mono);font-size:11px;letter-spacing:.08em;
+ color:var(--ink);text-decoration:none;border-bottom:1px solid var(--ink)}
+#rdr .go:hover{background:var(--accent)}
+#rdr .emp{grid-column:1/-1;padding:26px 19px;font-size:13px;color:var(--gra);line-height:1.8;
+ border:1px dashed var(--bd);background:var(--card);margin-top:9px}
+
+/* ── detail ───────────────────────────────── */
+#rdr .det{margin-top:26px;border-top:2px solid var(--ink);padding-top:18px}
+#rdr .dt2{font-family:var(--disp);font-size:21px;font-weight:700;
+ line-height:1.2;margin:7px 0 17px;letter-spacing:-.02em}
+#rdr .kv{margin-bottom:17px}
+#rdr .kl{margin-bottom:7px}
+#rdr .hw{display:inline-block;border:1px solid var(--ink);border-radius:0;padding:.24em .7em;
+ margin:0 5px 5px 0;font-size:12px;font-family:var(--mono)}
+#rdr .hw.d{border-style:dashed;border-color:var(--bd);color:var(--gra)}
+#rdr .cnt{font-family:var(--mono);font-size:11px;color:var(--gra)}
+#rdr .exc{font-size:13.5px;line-height:1.75;color:var(--gra)}
+#rdr .lk{font-family:var(--mono);font-size:12px;
+ letter-spacing:.06em;color:var(--ink);border-bottom:1px solid var(--ink);text-decoration:none;
+ display:inline-block;padding-bottom:2px;min-height:44px}
+#rdr .lk:hover{background:var(--accent)}
+
+@media(max-width:780px){
+ #rdr{padding:20px 17px}
+ #rdr .cmp,#rdr .cols{grid-template-columns:1fr}
+ #rdr .cols{gap:28px}
+ #rdr .chip{min-width:0;flex:1 1 45%}
+ #rdr .meta{text-align:left}
+ #rdr .wm{font-size:33px}
+ #rdr .inp{font-size:23px}
+ #rdr .stat-num{font-size:64px}
+}
+</style>
+
+<div class="slide-chrome" style="position:relative">
+ <span class="corner-mark"><i></i><i></i><i></i><i></i></span>
+ <div class="top">
+  <div>
+   <div class="wm">Radar</div>
+   <div class="kicker">在线演示 · 搜索已收录资料</div>
+  </div>
+  <div class="meta">
+   <div class="kicker" id="dataset-meta"></div>
+  </div>
+ </div>
+</div>
+
+<div class="sr">
+ <input class="inp" id="kw" type="search" aria-label="搜索关键词" placeholder="输入搜索关键词" maxlength="60">
+ <button type="button" class="btn" id="go">搜索</button>
+</div>
+<div class="ph" id="examples" hidden>
+ <span class="kicker">示例</span>
+ <span class="phs" id="examples-list"></span>
+</div>
+<p class="search-status" id="search-status" role="status"></p>
+<div class="sec" id="result-title" style="display:none">
+ <h2 class="sh" id="result-label"></h2>
+ <span class="shd" id="search-method"></span>
+</div>
+<div class="cmp" style="display:none">
+ <div class="insight-card a">
+  <div class="ch"><span class="kicker">常见技能 · 知乎直答</span></div>
+  <div id="ai"></div>
+  <div class="stat">
+   <span class="stat-num" id="ain"></span>
+   <div class="stat-cap">能力项</div>
+  </div>
+ </div>
+ <div class="insight-card b">
+  <div class="ch"><span class="kicker">各方向的文章</span></div>
+  <div class="dl" id="sum"></div>
+  <div class="stat">
+   <span class="stat-num"><em id="rdn"></em></span>
+   <div class="stat-cap">方向</div>
+  </div>
+ </div>
+</div>
+
+<div class="sec" id="directions-title" style="display:none"><span class="sh">按方向浏览</span></div>
+<div class="chips" id="chips"></div>
+
+<div class="sec" id="s3" style="display:none"><span class="sh">文章</span></div>
+<div class="flt" id="flt" style="display:none">
+ <label><input type="checkbox" id="fw" checked>显示弱关联（仅命中 1 个关键词）</label>
+ <label><input type="checkbox" id="fn" checked>显示<span id="noise-label">简历模板/解析类</span></label>
+ <span class="fct" id="fct"></span>
+</div>
+<div class="cols" id="cols"></div>
+<div id="det"></div>
+
+</div>
+
+<script src="./radar-pages.js"></script>
+<script>
+(function(){
+ var R=document.getElementById('rdr'); if(!R) return;
+ var JOBS={}, JOB=null, domains={};
+ var requestJson=window.radarRequest||function(url){
+  return fetch(url).then(function(response){ return response.json(); });
+ };
+ var empty={dirs:[]};
+ var D=empty;
+ var JOB_DIMS=['日常做什么','适合什么人','踩坑经验'];
+ var DIMS=JOB_DIMS;
+ var noiseLabel='简历模板/解析类';
+ var cur=null,sel=null,wk=true,nz=true,request=0;
+ var $=function(i){return R.querySelector('#'+i);};
+ var eSum=$('sum'),eChips=$('chips'),eCols=$('cols'),eDet=$('det'),
+     eS3=$('s3'),eFlt=$('flt'),eFct=$('fct');
+
+ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+ function originalUrl(value){
+  try{
+   var url=new URL(value);
+   return url.protocol==='https:'||url.protocol==='http:'?url.href:'';
+  }catch(e){ return ''; }
+ }
+
+ function sum(){
+  var mx=0;
+  D.dirs.forEach(function(d){
+   d._f=d.it.filter(function(x){return x.q;}).length;
+   if(d.it.length>mx) mx=d.it.length;
+  });
+  eSum.innerHTML=D.dirs.map(function(d){
+   return '<div class="drw"><span class="dnm">'+esc(d.n)+'</span>'
+    +'<span class="bw"><span class="bf" style="width:'+(d.it.length?Math.round(d._f/d.it.length*100):0)+'%"></span></span>'
+    +'<span class="dct">自述 '+d._f+'/'+d.it.length+'</span></div>';
+  }).join('');
+ }
+
+ function chips(){
+  eChips.innerHTML='';
+  D.dirs.forEach(function(d,i){
+   var b=document.createElement('button');
+   b.type='button'; b.className='chip';
+   b.setAttribute('aria-pressed',cur===i?'true':'false');
+   var count=D.live?' · '+(d.err?'检索失败':d.it.length+' 条'):'';
+   b.innerHTML='<span class="cn">'+esc(d.n+count)+'</span><span class="cq">'+esc(d.q)+'</span>';
+   b.addEventListener('click',function(){
+    cur=(cur===i?null:i); sel=null; syncChips(); cols(); det();
+   });
+   eChips.appendChild(b);
+  });
+ }
+ function syncChips(){
+  var b=eChips.querySelectorAll('.chip');
+  for(var i=0;i<b.length;i++) b[i].setAttribute('aria-pressed',cur===i?'true':'false');
+ }
+
+ function pick(d,dim){
+  return d.it.filter(function(x){
+   if(!nz && x.nz) return false;
+   if(dim==='未分类') return Object.keys(x.d||{}).length===0;
+   var v=x.d&&x.d[dim]; if(!v) return false;
+   if(!wk && !v.s) return false;
+   return true;
+  });
+ }
+
+ function tags(x,dim){
+  var h='',v=x.d&&x.d[dim];
+  if(v) h+=v.s?'<span class="tag on">强关联</span>':'<span class="tag gh">弱关联</span>';
+  if(x.q) h+='<span class="tag">含作者自述</span>';
+  if(x.ad&&x.ad.length) h+='<span class="tag">摘要含推广词</span>';
+  if(x.nz) h+='<span class="tag">'+esc(noiseLabel)+'</span>';
+  return h;
+ }
+
+ function cols(){
+  eCols.innerHTML='';
+  if(cur===null){
+   eS3.style.display='none'; eFlt.style.display='none';
+   if(D.dirs.length) eCols.innerHTML='<div class="emp">请先在上方选择一个方向</div>';
+   return;
+  }
+  eS3.style.display=''; eFlt.style.display='';
+  var d=D.dirs[cur],tot=0,st=0;
+  if(!d.it.length){
+   eFlt.style.display='none';
+   var message=d.err?'暂时无法搜索这个方向。':'这个方向暂无相关文章。';
+   eCols.innerHTML='<div class="emp">'+esc(message)+'</div>';
+   return;
+  }
+  DIMS.concat(['未分类']).forEach(function(dim){
+   var L=pick(d,dim);
+   if(dim==='未分类'&&!L.length) return;
+   tot+=L.length;
+   var sn=L.filter(function(x){var v=x.d[dim];return v&&v.s;}).length; st+=sn;
+   var box=document.createElement('div');
+   box.innerHTML='<div class="colh"><div class="ct">'+esc(dim)+'</div><div class="cm">'
+     +L.length+' 条'+(dim!=='未分类'?' · 强关联 '+sn:'')+'</div></div>';
+   var ul=document.createElement('div'); ul.className='lst';
+   if(!L.length){
+    ul.innerHTML='<div class="emp">当前筛选下无条目<br>可勾选上方选项查看更多</div>';
+   } else {
+    L.forEach(function(x){
+     var v=x.d&&x.d[dim];
+     var url=originalUrl(x.u);
+     var host=D.live&&url?new URL(url).hostname.replace(/^www\./,''):'';
+     var cd=document.createElement('div');
+     cd.className='cd'+((v&&!v.s)||x.nz?' wk':'');
+     cd.setAttribute('data-on',sel===x?'1':'0');
+     var b=document.createElement('button');
+     b.type='button'; b.className='cb';
+     b.setAttribute('aria-pressed',sel===x?'true':'false');
+     b.innerHTML='<div class="ti">'+esc(x.t)+'</div>'
+      +'<div class="mt"><span>'+esc(x.ty)+'</span>'+(x.v==null?'':'<span>'+esc(x.v)+' 赞</span>')
+      +(x.a?'<span>'+esc(x.a)+'</span>':'')
+      +(host?'<span>来源 '+esc(host)+'</span>':'')+'</div>'
+      +(x.match?'<div class="qt">命中：'+esc(x.match.subject)+' · '+esc(x.match.task)+'</div>':'')
+      +(x.q?'<div class="qt">'+esc(x.q)+'…</div>':'')
+      +'<div class="tg">'+tags(x,dim)+'</div>';
+     b.addEventListener('click',function(){ sel=(sel===x?null:x); syncSel(); det(); });
+     cd.appendChild(b);
+     if(url){
+      var a=document.createElement('a');
+      a.className='go'; a.href=url; a.target='_blank'; a.rel='noopener noreferrer';
+      a.textContent='↗ 打开原文';
+      cd.appendChild(a);
+     }
+     ul.appendChild(cd);
+    });
+   }
+   box.appendChild(ul); eCols.appendChild(box);
+  });
+  eFct.textContent='显示 '+tot+' 项 · 强关联 '+st+' 项';
+ }
+
+ function syncSel(){
+  var cds=eCols.querySelectorAll('.cd'),bs=eCols.querySelectorAll('.cb'),
+      d=D.dirs[cur],k=0;
+  for(var i=0;i<cds.length;i++){cds[i].setAttribute('data-on','0');bs[i].setAttribute('aria-pressed','false');}
+  DIMS.concat(['未分类']).forEach(function(dim){
+   var L=pick(d,dim);
+   if(dim==='未分类'&&!L.length) return;
+   if(!L.length) return;
+   L.forEach(function(x){
+    if(x===sel&&cds[k]){cds[k].setAttribute('data-on','1');bs[k].setAttribute('aria-pressed','true');}
+    k++;
+   });
+  });
+ }
+
+ function det(){
+  if(!sel){eDet.innerHTML='';return;}
+  var x=sel,h='';
+  Object.keys(x.d||{}).forEach(function(k){
+   var v=x.d[k];
+   h+='<div class="kv"><div class="kl kicker">归入「'+esc(k)+'」·'+(v.s?'强关联':'弱关联')+'</div>';
+   v.w.forEach(function(w){h+='<span class="hw'+(v.s?'':' d')+'">'+esc(w)+'</span>';});
+   h+='<span class="cnt"> 共出现 '+v.n+' 次</span>';
+   h+='</div>';
+  });
+  if(x.nz) h+='<div class="kv"><div class="kl kicker">'+esc(noiseLabel)+'</div></div>';
+  if(x.q) h+='<div class="kv"><div class="kl kicker">摘录</div><div class="qt">'+esc(x.q)+'…</div></div>';
+  h+='<div class="kv"><div class="kl kicker">摘要</div><div class="exc">'+esc(x.e)+'</div></div>'
+   +(originalUrl(x.u)?'<div class="kv"><a class="lk" href="'+esc(x.u)+'" target="_blank" rel="noopener noreferrer">↗ 打开原文</a></div>':'');
+  var match=x.match?'<div class="kv"><div class="kl kicker">检索命中</div><div class="exc">'
+   +esc(x.match.subject)+' · '+esc(x.match.task)+'</div></div>':'';
+  eDet.innerHTML='<div class="det"><div class="dt2">'+esc(x.t)+'</div>'+match+h+'</div>';
+ }
+
+ $('fw').addEventListener('change',function(){wk=this.checked;sel=null;cols();det();});
+ $('fn').addEventListener('change',function(){nz=this.checked;sel=null;cols();det();});
+ function renderExample(){
+  var j=D,h='';
+  function blk(t,arr){
+   var n=arr.length,c=(n===4?'s2':(n===8?'s4':''));
+   h+='<div class="grp">'+t+'</div><div class="skl '+c+'">'
+    +arr.map(function(x){return '<span class="tag">'+esc(x)+'</span>';}).join('')+'</div>';
+  }
+  blk('硬技能',j.hard); blk('软技能',j.soft);
+  $('ai').innerHTML=h;
+  $('ain').textContent=j.hard.length+j.soft.length;
+  $('rdn').textContent=j.dirs.length;
+  sum();
+ }
+
+ function render(){
+  var display=D.dirs.length?'':'none';
+  var example=D.dirs.length&&!D.live;
+  R.querySelector('.cmp').style.display=example?'':'none';
+  $('result-title').style.display=display;
+  $('directions-title').style.display=display;
+  $('result-label').textContent=JOB||'';
+  if(D.live){
+   var sources={index:'已收录资料',global:'全网搜索',mixed:'知乎搜索和全网搜索',zhihu:'知乎搜索'};
+   var source=sources[D.src];
+   $('search-method').textContent=source+(D.splitBy==='phrases'?' · 按主题浏览':'');
+  }else{
+   $('search-method').textContent=example?'示例':'';
+  }
+  if(example) renderExample();
+  var count=D.dirs.reduce(function(total,d){ return total+d.it.length; },0);
+  $('dataset-meta').textContent=D.dirs.length?D.dirs.length+' 个方向 · '+count+' 条摘要':'';
+  chips(); cols(); det(); examples();
+ }
+
+ function status(message){ $('search-status').textContent=message; }
+
+ function setResultDomain(id){
+  var domain=domains[id];
+  DIMS=domain?.dims||JOB_DIMS;
+  noiseLabel=domain?.noiseLabel||'简历模板/解析类';
+  $('noise-label').textContent=noiseLabel;
+ }
+
+ function selectExample(name){
+  request++;
+  $('go').disabled=false;
+  $('kw').value=name;
+  setResultDomain(JOBS[name].domain);
+  JOB=name; D=JOBS[name]; cur=D.dirs.length?0:null; sel=null;
+  status(''); render();
+ }
+
+ function examples(){
+  var names=Object.keys(JOBS), list=$('examples-list');
+  $('examples').hidden=!names.length;
+  list.replaceChildren();
+  names.forEach(function(name){
+   var button=document.createElement('button');
+   button.className='phb'; button.type='button'; button.textContent=name;
+   button.setAttribute('aria-pressed',String(JOB===name));
+   button.addEventListener('click',function(){ selectExample(name); });
+   list.appendChild(button);
+  });
+ }
+
+ function go(){
+  if($('go').disabled) return;
+  live($('kw').value.trim());
+ }
+
+ function live(k){
+  if(!k){ status('请输入搜索关键词。'); $('kw').focus(); return; }
+  var major=k.replace(/^考研\s+|\s*考研$/g,'').trim();
+  var grad=major!==k;
+  var params=new URLSearchParams({q:grad&&major?major:k,n:'4'});
+  if(grad) params.set('domain','grad');
+  var current=++request;
+  $('go').disabled=true;
+  JOB=k; D=empty; cur=null; sel=null; render();
+  status('正在搜索「'+k+'」…');
+  requestJson('/api/radar?'+params).then(function(r){
+   if(current!==request) return;
+   if(!r.ok){
+    var message={
+     MISSING_SUBJECT:'请在搜索词里写上要查的岗位，比如「教师」。',
+     SEARCH_NOT_INDEXED:'已收录资料中暂未找到「'+(r.subject||k)+'」。可以试试教师、产品运营或游戏策划。',
+     SEARCH_QUOTA:'今天的实时搜索次数已用完，已收录资料中暂未找到「'+(r.subject||k)+'」。',
+     SEARCH_UNAVAILABLE:'实时搜索暂不可用，已收录资料中暂未找到「'+(r.subject||k)+'」。'
+    };
+    status(message[r.code]||r.error||'暂时无法搜索，请稍后重试。');
+    return;
+   }
+   var ds=r.dirs||[];
+   JOB=r.subject||k;
+   D={live:1,src:r.source||'zhihu',splitBy:r.splitBy,dirs:ds};
+   setResultDomain(r.domain);
+   var failed=ds.filter(function(d){ return d.err; }).length;
+   var total=ds.reduce(function(count,d){ return count+d.it.length; },0);
+   status('「'+JOB+'」'+(total?'找到 '+total+' 条匹配文章':'暂未找到符合条件的文章')
+    +(failed?'，'+failed+' 个方向未完成。':'。'));
+   var first=ds.findIndex(function(d){ return d.it.length; });
+   cur=first>=0?first:ds.length?0:null;
+   sel=null; render();
+  }).catch(function(){
+   if(current===request) status('无法连接搜索服务，请刷新后重试。');
+  }).finally(function(){
+   if(current===request) $('go').disabled=false;
+  });
+ }
+
+ $('go').addEventListener('click',go);
+ $('kw').addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.isComposing) go(); });
+
+ requestJson('/api/domains').then(function(r){
+  if(r.ok&&r.domains) domains=r.domains;
+ }).catch(function(){});
+ requestJson('/api/jobs').then(function(r){
+  if(r.ok&&r.jobs){ JOBS=r.jobs; examples(); }
+ }).catch(function(){});
+ render();
+})();
+</script>
+</body>
+</html>
