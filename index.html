@@ -66,7 +66,7 @@
 #rdr .ph[hidden]{display:none}
 #rdr .phs{display:flex;gap:6px;flex-wrap:wrap}
 #rdr .phb{border:1px solid var(--bd);border-radius:0;background:transparent;cursor:pointer;
- padding:6px 11px;min-height:32px;font-size:11.5px;font-family:var(--mono);color:var(--gra);
+ padding:6px 12px;min-height:36px;font-size:13px;font-family:var(--mono);color:#474742;
  letter-spacing:.02em;transition:background .14s,border-color .14s}
 #rdr .phb:hover{border-color:var(--ink);color:var(--ink)}
 #rdr .phb[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
@@ -136,6 +136,7 @@
 
 /* ── columns ──────────────────────────────── */
 #rdr .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:19px;align-items:start}
+#rdr .cols[data-compact="1"]{grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
 #rdr .colh{padding-bottom:9px;border-bottom:2px solid var(--ink);margin-bottom:12px}
 #rdr .ct{font-family:var(--disp);font-weight:700;text-transform:uppercase;
  font-size:16px;letter-spacing:-.015em}
@@ -213,7 +214,7 @@
  <button type="button" class="btn" id="go">搜索</button>
 </div>
 <div class="ph" id="examples" hidden>
- <span class="kicker">示例</span>
+ <span class="kicker">试搜岗位</span>
  <span class="phs" id="examples-list"></span>
 </div>
 <p class="search-status" id="search-status" role="status"></p>
@@ -335,6 +336,8 @@
 
  function cols(){
   eCols.innerHTML='';
+  var compact=D.src==='index';
+  eCols.setAttribute('data-compact',compact?'1':'0');
   if(cur===null){
    eS3.style.display='none'; eFlt.style.display='none';
    if(D.dirs.length) eCols.innerHTML='<div class="emp">请先在上方选择一个方向</div>';
@@ -350,11 +353,12 @@
   }
   DIMS.concat(['未分类']).forEach(function(dim){
    var L=pick(d,dim);
-   if(dim==='未分类'&&!L.length) return;
+   if((compact||dim==='未分类')&&!L.length) return;
    tot+=L.length;
    var sn=L.filter(function(x){var v=x.d[dim];return v&&v.s;}).length; st+=sn;
    var box=document.createElement('div');
-   box.innerHTML='<div class="colh"><div class="ct">'+esc(dim)+'</div><div class="cm">'
+   var label=compact&&dim==='未分类'?'同方向其他资料':dim;
+   box.innerHTML='<div class="colh"><div class="ct">'+esc(label)+'</div><div class="cm">'
      +L.length+' 条'+(dim!=='未分类'?' · 强关联 '+sn:'')+'</div></div>';
    var ul=document.createElement('div'); ul.className='lst';
    if(!L.length){
@@ -390,6 +394,7 @@
    }
    box.appendChild(ul); eCols.appendChild(box);
   });
+  if(compact&&!tot) eCols.innerHTML='<div class="emp">当前筛选下无条目，可以调整上方筛选。</div>';
   eFct.textContent='显示 '+tot+' 项 · 强关联 '+st+' 项';
  }
 
@@ -460,7 +465,7 @@
   if(example) renderExample();
   var count=D.dirs.reduce(function(total,d){ return total+d.it.length; },0);
   $('dataset-meta').textContent=D.dirs.length?D.dirs.length+' 个方向 · '+count+' 条摘要':'';
-  chips(); cols(); det(); examples();
+  chips(); cols(); det(); syncExamples();
  }
 
  function status(message){ $('search-status').textContent=message; }
@@ -481,17 +486,27 @@
   status(''); render();
  }
 
- function examples(){
-  var names=Object.keys(JOBS), list=$('examples-list');
+ function syncExamples(){
+  $('examples-list').querySelectorAll('button').forEach(function(button){
+   button.setAttribute('aria-pressed',String(JOB===button.textContent));
+  });
+ }
+
+ function examples(names){
+  var list=$('examples-list');
   $('examples').hidden=!names.length;
   list.replaceChildren();
   names.forEach(function(name){
    var button=document.createElement('button');
    button.className='phb'; button.type='button'; button.textContent=name;
-   button.setAttribute('aria-pressed',String(JOB===name));
-   button.addEventListener('click',function(){ selectExample(name); });
+   button.addEventListener('click',function(){
+    if(Object.hasOwn(JOBS,name)){ selectExample(name); return; }
+    $('kw').value=name;
+    live(name);
+   });
    list.appendChild(button);
   });
+  syncExamples();
  }
 
  function go(){
@@ -514,7 +529,7 @@
    if(!r.ok){
     var message={
      MISSING_SUBJECT:'请在搜索词里写上要查的岗位，比如「教师」。',
-     SEARCH_NOT_INDEXED:'已收录资料中暂未找到「'+(r.subject||k)+'」。可以试试教师、产品运营或游戏策划。',
+     SEARCH_NOT_INDEXED:'已收录资料中暂未找到「'+(r.subject||k)+'」。可以点上方的岗位试搜。',
      SEARCH_QUOTA:'今天的实时搜索次数已用完，已收录资料中暂未找到「'+(r.subject||k)+'」。',
      SEARCH_UNAVAILABLE:'实时搜索暂不可用，已收录资料中暂未找到「'+(r.subject||k)+'」。'
     };
@@ -546,7 +561,7 @@
   if(r.ok&&r.domains) domains=r.domains;
  }).catch(function(){});
  requestJson('/api/jobs').then(function(r){
-  if(r.ok&&r.jobs){ JOBS=r.jobs; examples(); }
+  if(r.ok&&r.jobs){ JOBS=r.jobs; examples(r.subjects||Object.keys(JOBS)); }
  }).catch(function(){});
  render();
 })();
