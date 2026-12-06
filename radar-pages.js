@@ -166,6 +166,15 @@ module.exports = { parsePlan, phrasePlan, screenDirections, extractJobQuery, sea
     if (url.pathname === '/api/jobs') return { ok: true, jobs: data.jobs, subjects: data.subjects };
     if (url.pathname !== '/api/radar') return { ok: false };
 
+    const endpoint = new URL('/api/radar', 'https://radar-search-lk1j.onrender.com');
+    endpoint.search = url.search;
+    try {
+      const response = await fetch(endpoint, { signal: AbortSignal.timeout(90000) });
+      if (response.ok) return await response.json();
+    } catch {
+      // The bundled index is available even if the live service cannot be reached.
+    }
+
     const requestedDomain = url.searchParams.get('domain');
     const domain = Object.hasOwn(data.domains, requestedDomain) ? requestedDomain : data.defaultDomain;
     const input = (url.searchParams.get('q') || '').trim();
@@ -174,7 +183,7 @@ module.exports = { parsePlan, phrasePlan, screenDirections, extractJobQuery, sea
 
     const entries = data.index.filter(entry => entry.domain === domain);
     const dirs = searchIndex(entries, subject, data.domains[domain].excludeTitle, 5);
-    if (!dirs.length) return { ok: false, subject, code: 'SEARCH_NOT_INDEXED' };
+    if (!dirs.length) return { ok: false, subject, code: 'SEARCH_UNAVAILABLE' };
     return { ok: true, subject, domain, source: 'index', splitBy: 'index', dirs };
   };
 })();
