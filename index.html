@@ -314,14 +314,46 @@
   for(var i=0;i<b.length;i++) b[i].setAttribute('aria-pressed',cur===i?'true':'false');
  }
 
+ // Score only live job results. Examples and the bundled index keep editorial order.
+ function rankEnabled(){return D.live&&D.src!=='index'&&D.domain==='job';}
+ function relevance(x,dim){
+  var title=String(x.t||'').toLowerCase();
+  var role=String(JOB||'').trim().toLowerCase();
+  var direct=role.length>=2&&title.indexOf(role)>=0;
+  var experience=/日常|工作内容|职责|实习|从业|一线|做了.{0,4}天|经验|实践|访谈|培训|新手|入行|方法/.test(title);
+  var promotion=/限时|优惠|轻松月入|扫码|加微信|报名咨询|课程推广|官宣/.test(title);
+  var v=x.d&&x.d[dim];
+  return (direct?12:0)+(experience?5:0)+(x.q?3:0)+(v&&v.s?4:0)
+    -(x.nz?16:0)-(promotion?10:0)-(x.ad&&x.ad.length?6:0);
+ }
+ function primaryDirection(ds){
+  var best=-1,bestScore=-Infinity;
+  ds.forEach(function(d,i){
+   if(d.err||!d.it.length) return;
+   var dirScore=d.it.reduce(function(n,x){return Math.max(n,relevance(x,'日常做什么'));},-Infinity);
+   if(dirScore>bestScore){bestScore=dirScore;best=i;}
+  });
+  return best;
+ }
+ function displayDims(d){
+  var order=DIMS.concat(['未分类']);
+  if(!rankEnabled()) return order;
+  var unclassified=pick(d,'未分类'),daily=pick(d,'日常做什么');
+  if(unclassified.length&&relevance(unclassified[0],'未分类')>=12&&
+    (!daily.length||relevance(unclassified[0],'未分类')>relevance(daily[0],'日常做什么'))){
+   return ['未分类'].concat(DIMS);
+  }
+  return order;
+ }
  function pick(d,dim){
-  return d.it.filter(function(x){
+  var list=d.it.filter(function(x){
    if(!nz && x.nz) return false;
    if(dim==='未分类') return Object.keys(x.d||{}).length===0;
    var v=x.d&&x.d[dim]; if(!v) return false;
    if(!wk && !v.s) return false;
    return true;
   });
+  return rankEnabled()?list.sort(function(a,b){return relevance(b,dim)-relevance(a,dim);}):list;
  }
 
  function tags(x,dim){
@@ -350,7 +382,7 @@
    eCols.innerHTML='<div class="emp">'+esc(message)+'</div>';
    return;
   }
-  DIMS.concat(['未分类']).forEach(function(dim){
+  displayDims(d).forEach(function(dim){
    var L=pick(d,dim);
    if((compact||dim==='未分类')&&!L.length) return;
    tot+=L.length;
@@ -401,7 +433,7 @@
   var cds=eCols.querySelectorAll('.cd'),bs=eCols.querySelectorAll('.cb'),
       d=D.dirs[cur],k=0;
   for(var i=0;i<cds.length;i++){cds[i].setAttribute('data-on','0');bs[i].setAttribute('aria-pressed','false');}
-  DIMS.concat(['未分类']).forEach(function(dim){
+  displayDims(d).forEach(function(dim){
    var L=pick(d,dim);
    if(dim==='未分类'&&!L.length) return;
    if(!L.length) return;
@@ -537,13 +569,13 @@
    }
    var ds=r.dirs||[];
    JOB=r.subject||k;
-   D={live:1,src:r.source||'zhihu',splitBy:r.splitBy,dirs:ds};
+   D={live:1,src:r.source||'zhihu',domain:r.domain||(grad?'grad':'job'),splitBy:r.splitBy,dirs:ds};
    setResultDomain(r.domain);
    var failed=ds.filter(function(d){ return d.err; }).length;
    var total=ds.reduce(function(count,d){ return count+d.it.length; },0);
    status('「'+JOB+'」'+(total?'找到 '+total+' 条匹配文章':'暂未找到符合条件的文章')
     +(failed?'，'+failed+' 个方向未完成。':'。'));
-   var first=ds.findIndex(function(d){ return d.it.length; });
+   var first=rankEnabled()?primaryDirection(ds):ds.findIndex(function(d){ return d.it.length; });
    cur=first>=0?first:ds.length?0:null;
    sel=null; render();
   }).catch(function(){
