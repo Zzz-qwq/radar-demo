@@ -167,6 +167,11 @@
 #rdr .go:hover{background:var(--accent)}
 #rdr .emp{grid-column:1/-1;padding:26px 19px;font-size:13px;color:var(--gra);line-height:1.8;
  border:1px dashed var(--bd);background:var(--card);margin-top:9px}
+#rdr .related{grid-column:1/-1;border-top:1px solid var(--ink);padding-top:14px}
+#rdr .related h3{margin:0 0 8px;font-size:15px}
+#rdr .related .lst{margin:0;padding:0;list-style:none}
+#rdr .related .lst li{padding:12px 0;border-bottom:1px solid var(--bd)}
+#rdr .related .go{margin-top:0}
 
 /* ── detail ───────────────────────────────── */
 #rdr .det{margin-top:26px;border-top:2px solid var(--ink);padding-top:18px}
@@ -263,6 +268,7 @@
   return fetch(url).then(function(response){ return response.json(); });
  };
  var empty={dirs:[]};
+ var searchTip='可以换个常用名称，或加一个具体关键词再搜。';
  var D=empty;
  var JOB_DIMS=['日常做什么','适合什么人','踩坑经验'];
  var DIMS=JOB_DIMS;
@@ -314,14 +320,20 @@
   for(var i=0;i<b.length;i++) b[i].setAttribute('aria-pressed',cur===i?'true':'false');
  }
 
+ var promotionTitle=/限时|优惠|轻松月入|扫码|加微信|报名咨询|课程推广|官宣/;
+
+ function titleMatchesRole(title){
+  var role=String(JOB||'').trim().toLowerCase();
+  return role.length>=2&&title.indexOf(role)>=0;
+ }
+
  // Score only live job results. Examples and the bundled index keep editorial order.
  function rankEnabled(){return D.live&&D.src!=='index'&&D.domain==='job';}
  function relevance(x,dim){
   var title=String(x.t||'').toLowerCase();
-  var role=String(JOB||'').trim().toLowerCase();
-  var direct=role.length>=2&&title.indexOf(role)>=0;
+  var direct=titleMatchesRole(title);
   var experience=/日常|工作内容|职责|实习|从业|一线|做了.{0,4}天|经验|实践|访谈|培训|新手|入行|方法/.test(title);
-  var promotion=/限时|优惠|轻松月入|扫码|加微信|报名咨询|课程推广|官宣/.test(title);
+  var promotion=promotionTitle.test(title);
   var v=x.d&&x.d[dim];
   return (direct?12:0)+(experience?5:0)+(x.q?3:0)+(v&&v.s?4:0)
     -(x.nz?16:0)-(promotion?10:0)-(x.ad&&x.ad.length?6:0);
@@ -365,6 +377,52 @@
   return h;
  }
 
+ function relatedArticles(current){
+  if(!D.live||D.domain!=='job') return [];
+  var articles=new Map();
+  D.dirs.forEach(function(direction){
+   if(direction===current||direction.err) return;
+   direction.it.forEach(function(x){
+    var title=String(x.t||'').toLowerCase();
+    if(!titleMatchesRole(title)||x.nz||promotionTitle.test(title)||(x.ad&&x.ad.length)) return;
+    var url=originalUrl(x.u);
+    if(!url) return;
+    var key=new URL(url);
+    key.hash='';
+    Array.from(key.searchParams.keys()).forEach(function(name){
+     if(name.startsWith('utm_')) key.searchParams.delete(name);
+    });
+    key.searchParams.sort();
+    var score=relevance(x,'日常做什么');
+    var previous=articles.get(key.href);
+    if(!previous||score>previous.score){
+     articles.set(key.href,{title:x.t,url:url,direction:direction.n,score:score});
+    }
+   });
+  });
+  return Array.from(articles.values()).sort(function(a,b){return b.score-a.score;}).slice(0,2);
+ }
+
+ function renderEmptyDirection(d){
+  if(d.err){
+   eCols.innerHTML='<div class="emp">这个方向检索失败，请稍后重试。</div>';
+   return;
+  }
+  var articles=relatedArticles(d);
+  eCols.innerHTML='<div class="emp">当前方向 0 条。'+(articles.length?'':searchTip)+'</div>';
+  if(!articles.length) return;
+  var section=document.createElement('section');
+  section.className='related';
+  section.innerHTML='<h3>岗位相关 · 来自其他方向</h3><ul class="lst">'
+   +articles.map(function(article){
+    return '<li><div class="ti">'+esc(article.title)+'</div>'
+     +'<div class="mt">来自「'+esc(article.direction)+'」</div>'
+     +'<a class="go" href="'+esc(article.url)+'" target="_blank" rel="noopener noreferrer"'
+     +' aria-label="'+esc('打开原文：'+article.title)+'">↗ 打开原文</a></li>';
+   }).join('')+'</ul>';
+  eCols.appendChild(section);
+ }
+
  function cols(){
   eCols.innerHTML='';
   var compact=D.src==='index';
@@ -378,8 +436,7 @@
   var d=D.dirs[cur],tot=0,st=0;
   if(!d.it.length){
    eFlt.style.display='none';
-   var message=d.err?'暂时无法搜索这个方向。':'这个方向暂无相关文章。';
-   eCols.innerHTML='<div class="emp">'+esc(message)+'</div>';
+   renderEmptyDirection(d);
    return;
   }
   displayDims(d).forEach(function(dim){
@@ -560,7 +617,7 @@
    if(!r.ok){
     var message={
      MISSING_SUBJECT:'请在搜索词里写上要查的岗位，比如「教师」。',
-     SEARCH_NOT_INDEXED:'已收录资料中暂未找到「'+(r.subject||k)+'」。可以点上方的岗位试搜。',
+     SEARCH_NOT_INDEXED:'已收录资料中暂未找到「'+(r.subject||k)+'」。'+searchTip,
      SEARCH_QUOTA:'今天的实时搜索次数已用完，已收录资料中暂未找到「'+(r.subject||k)+'」。',
      SEARCH_UNAVAILABLE:'实时搜索暂不可用，已收录资料中暂未找到「'+(r.subject||k)+'」。'
     };
@@ -573,9 +630,13 @@
    setResultDomain(r.domain);
    var failed=ds.filter(function(d){ return d.err; }).length;
    var total=ds.reduce(function(count,d){ return count+d.it.length; },0);
-   status('「'+JOB+'」'+(total?'找到 '+total+' 条匹配文章':'暂未找到符合条件的文章')
-    +(failed?'，'+failed+' 个方向未完成。':'。'));
+   var outcome='暂未找到符合条件的文章';
+   if(total) outcome='找到 '+total+' 条匹配文章';
+   else if(failed) outcome=failed===ds.length?'检索暂未完成':'已完成的方向暂未找到符合条件的文章';
+   var incomplete=failed&&(total||failed!==ds.length);
+   status('「'+JOB+'」'+outcome+(incomplete?'，'+failed+' 个方向未完成。':'。')+(ds.length?'':searchTip));
    var first=rankEnabled()?primaryDirection(ds):ds.findIndex(function(d){ return d.it.length; });
+   if(first<0) first=ds.findIndex(function(d){return !d.err;});
    cur=first>=0?first:ds.length?0:null;
    sel=null; render();
   }).catch(function(){
